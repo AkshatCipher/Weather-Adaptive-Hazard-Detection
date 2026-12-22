@@ -10,8 +10,8 @@ apparently empty road in dense fog is *low apparent danger with low trust*. The 
 weather (clear, fog, night, rain, snow) and the fog density, adapts image enhancement to it, and is evaluated
 across weather conditions with the datasets' own ground-truth weather labels.
 
-Final-year B.Tech project (Robotic Perception / Computer Vision), single member. Runs on one laptop
-(RTX 5060 8 GB). All heavy models are frozen; the only trained parts are the weather classifier and a small
+Robotic Perception / Computer Vision project, single member. Runs on one laptop
+(runs smoothly with a GPU). All heavy models are frozen; the only trained parts are the weather classifier and a small
 gradient-boosted trust model.
 
 ## What is in the repository
@@ -49,7 +49,7 @@ Image-quality features for trust are always computed on the **raw** frame, befor
 
 ## Prerequisites
 
-* Windows 11 (tested), NVIDIA GPU with CUDA 12.8-capable driver (RTX 5060, driver 592 tested). CPU works, slowly.
+* Windows 11 (tested), NVIDIA GPU with CUDA 12.8-capable driver (recommended for performance, not necessary). CPU works, slowly.
 * Anaconda or Miniconda. Python 3.12.
 * About 15 GB of free disk without the datasets; the datasets (see below) take about 60 GB.
 
