@@ -11,7 +11,7 @@ weather (clear, fog, night, rain, snow) and the fog density, adapts image enhanc
 across weather conditions with the datasets' own ground-truth weather labels.
 
 Robotic Perception / Computer Vision project, single member. Runs on one laptop
-(runs smoothly with a GPU). All heavy models are frozen; the only trained parts are the weather classifier and a small
+(GPU recommended for performance). All heavy models are frozen; the only trained parts are the weather classifier and a small
 gradient-boosted trust model.
 
 ## What is in the repository
