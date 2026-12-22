@@ -49,7 +49,8 @@ Image-quality features for trust are always computed on the **raw** frame, befor
 
 ## Prerequisites
 
-* Windows 11 (tested), NVIDIA GPU with CUDA 12.8-capable driver (recommended for performance, not necessary). CPU works, slowly.
+* Windows 11 (tested), NVIDIA GPU with CUDA 12.8-capable driver (recommended for performance, not necessary). No GPU: the
+  app also runs on the CPU at 3 to 13 fps, see *Running without a GPU*.
 * Anaconda or Miniconda. Python 3.12.
 * About 15 GB of free disk without the datasets; the datasets (see below) take about 60 GB.
 
@@ -107,6 +108,114 @@ Press `q` or `Esc` in the window to stop. `--device-index 1` selects another cam
 
 Outputs: an annotated mp4, a per-frame CSV (weather, fog level, probabilities, detections count, trust, danger,
 quadrant, per-stage milliseconds) and optionally a JSONL with every detection (`--jsonl`).
+
+## Running without a GPU (CPU-only laptop)
+
+Nothing in the code needs to change. When PyTorch finds no NVIDIA GPU, the detector, the weather model and the DINOv2
+feature all run on the CPU automatically. Only the experiments and the training need a GPU in practice, and their
+results are already in `results/`.
+
+**1. Install the CPU build of PyTorch.** Follow *Installation*, but use these two lines in place of the `cu128`
+line and the final GPU check:
+
+```powershell
+pip install torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cpu
+python -c "import torch; print(torch.__version__, '| GPU available:', torch.cuda.is_available())"
+```
+
+The second line should end with `GPU available: False`. The first run of the app downloads the YOLO weights (about
+50 MB) and, if the DINOv2 feature is on, its backbone weights (about 90 MB), so it needs internet once.
+
+**2. Run it.** The desktop interface and both command-line modes work exactly as described above. In the interface
+set **Device** to `cpu`; on the command line add `--device cpu`. Leaving it on `cuda` also works, because the app
+falls back to the CPU when no GPU is found. Always start from an Anaconda Prompt with `conda activate weather`.
+
+```powershell
+python src_core\gui.py
+```
+
+```powershell
+python src_core\app.py video --input "C:\path\to\drive.mp4" --output results\core\drive_out.mp4 --csv results\core\drive.csv --device cpu
+```
+
+```powershell
+python src_core\app.py camera --device cpu --width 640 --height 480 --no-dino --imgsz 480 --weather-every 15 --flip-every 5
+```
+
+**3. Pick settings for the speed you need.**
+
+| Use | Flags to add to `--device cpu` | Speed on CPU | Scores |
+|---|---|---|---|
+| Recorded video, scores as in the experiments | none | 3 to 4 fps | unchanged |
+| Live webcam, or a quicker pass | `--no-dino --imgsz 480 --weather-every 15 --flip-every 5` | 7 to 9 fps | trust reads higher, fewer small objects found |
+| Slow laptop | `--no-dino --no-enhance --imgsz 416 --weather-every 30 --flip-every 10`, plus `--stride 2` for video files | 10 to 13 fps | as above, and no night or fog enhancement |
+
+In the interface the same options are the **DINOv2 distance feature** box, **Detector input size** (480 is the
+smallest choice there), **Weather model every N frames**, **Mirror (flip) pass every N frames**, the
+**Weather-adaptive enhancement** box and **Process every Nth frame (stride)**.
+
+How the speeds were measured (22 December 2026): the 120-frame sample clip at 1280 x 720 with YOLO26m, on an Intel
+i7-14650HX with the GPU hidden from PyTorch. The higher figure uses all 16 PyTorch threads; the lower one limits
+PyTorch to 4 threads to approximate a thinner laptop. Both include decoding and writing the annotated mp4, and
+run-to-run variation was about 20%. Peak RAM on CPU was 1.4 GB. The timings were taken in video-file mode; the webcam mode runs the same pipeline and was not timed
+separately on CPU. A fresh CPU-only installation was not performed; the CPU path was exercised by hiding the GPU.
+
+**CPU-only against GPU.** Same laptop, same day (22 December 2026), same frames and settings; only the device
+differs. The GPU is the RTX 5060 Laptop GPU. The CPU is the i7-14650HX with the GPU hidden from PyTorch.
+
+Pipeline only (`src_core\bench.py`, 300 frames at 1280 x 720; the time is the median per frame):
+
+| Settings | GPU | CPU, all threads | CPU, 4 threads | GPU advantage |
+|---|---|---|---|---|
+| Default | 19.1 fps, 53 ms | 4.5 fps, 239 ms | 4.1 fps, 264 ms | 4.2x |
+| Fast (`--no-dino --flip-every 5`) | 30.9 fps, 23 ms | 6.8 fps, 113 ms | 5.8 fps, 135 ms | 4.5x |
+
+Whole application on the sample clip (decoding, overlay and writing the mp4 included):
+
+| Settings | GPU | CPU, all threads | CPU, 4 threads | GPU advantage |
+|---|---|---|---|---|
+| Default | 11.4 fps | 4.1 fps | 3.1 fps | 2.8x |
+| "Live webcam" row above | 15.8 fps | 8.7 fps | 6.9 fps | 1.8x |
+| "Slow laptop" row above | 19.5 fps | 12.7 fps | 10.3 fps | 1.5x |
+
+Where the time goes at the default settings (mean milliseconds per frame, pipeline benchmark):
+
+| Stage | GPU | CPU |
+|---|---|---|
+| Detector, including the mirror pass | 23 | 156 |
+| Trust features (DINOv2 distance) and danger | 22 | 49 |
+| Weather model | 4 | 16 |
+| Enhancement (runs on the CPU in both cases) | 4 | 4 |
+
+Memory in that benchmark: 439 MB of video memory and 2.7 GB of RAM on the GPU, 1.5 GB of RAM on the CPU.
+
+The detector is what the GPU buys: it is about seven times slower on the CPU and takes two thirds of the CPU frame
+time. The GPU's lead shrinks in the full application and with the lighter settings, because video decoding, the
+overlay, mp4 writing and enhancement run on the CPU either way.
+
+The scores do not depend on the device. At the default settings, on the 120 sample frames, the weather label and
+fog level were identical on every frame, the detection count and the quadrant on 119 of 120, danger differed by
+0.0001 on average and trust by 0.007 (0.08 at most). Choosing the CPU costs speed only; the score changes described
+next come from the lighter settings, not from the CPU.
+
+The CPU benchmark files are `results/core/benchmark_cpu.json` and `benchmark_cpu_fast.json`. The GPU figures were
+re-measured on the same day for a fair comparison; the 13 October benchmark (`benchmark.json`,
+`benchmark_fast.json`) recorded 20.6 and 34.8 fps.
+
+**What the lighter settings cost.** Measured on the sample clip against the default settings, both on CPU:
+
+| Change | Time saved | Effect |
+|---|---|---|
+| `--weather-every 15 --flip-every 5` | part of the mirror pass | almost none: same quadrant on 93% of frames |
+| `--no-dino` | about 50 ms per frame | trust reads about 0.13 higher on average; frame ranking mostly kept (correlation 0.92) |
+| `--imgsz 480` | roughly a third of detection time | fewer small or distant objects: 0.68 people per frame against 0.80 |
+| the whole "live webcam" row together | more than half the time per frame | trust averages 0.58 against 0.42; same quadrant on 67% of frames |
+| `--no-enhance` | about 20 ms per frame | gives up the pedestrian-recall gain at night and in dense fog |
+
+The trust model was fitted at the default settings. With the lighter settings, read trust as a relative signal
+within one run, not as the number the experiments report. When the trust value itself matters, process a recorded
+video at the default settings and accept 3 to 4 fps: a one-minute clip at 30 fps takes about 8 minutes, and
+`--stride 3` cuts that to a third.
 
 ## Datasets (for the experiments only; the app needs none of them)
 

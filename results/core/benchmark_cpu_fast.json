@@ -1,0 +1,29 @@
+{
+  "frames": 300,
+  "resolution": "1280x720",
+  "detector": "yolo26m",
+  "enhancement": true,
+  "dino": false,
+  "trust_model": true,
+  "weather_every": 5,
+  "flip_every": 5,
+  "fps_sustained": 6.800279279313277,
+  "latency_ms": {
+    "mean": 147.04986366530648,
+    "p50": 112.77995001000818,
+    "p95": 300.2683299782803,
+    "p99": 320.15537601400865,
+    "max": 326.9066000066232
+  },
+  "stage_mean_ms": {
+    "weather": 16.036718999578927,
+    "enhance": 3.810642335253457,
+    "detect": 119.0795619985632,
+    "trust_danger": 8.080252334087467
+  },
+  "rss_mb_start": 1447.7734375,
+  "rss_mb_end": 1444.25390625,
+  "rss_growth_mb": -3.51953125,
+  "gpu_peak_mb": null,
+  "gpu_name": "cpu"
+}
